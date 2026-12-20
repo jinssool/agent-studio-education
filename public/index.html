@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#132b45">
+  <title>AI 에이전트 실전 입문 · 실습실</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/agent-studio/classroom.css">
+  <script type="module" src="/agent-studio/classroom.mjs"></script>
+</head>
+<body>
+  <header>
+    <div class="wrap bar">
+      <div class="identity">
+        <svg width="35" height="35" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+          <rect x="3" y="3" width="24" height="7" rx="1.5" fill="#9BCCFF"/>
+          <rect x="10" y="14" width="23" height="7" rx="1.5" fill="white"/>
+          <path d="M6 10v15q0 4 4 4h12M6 17.5h4" stroke="#9BCCFF" stroke-width="2.5"/>
+          <circle cx="24.5" cy="29" r="4" fill="#9BCCFF"/>
+        </svg>
+        <strong>AI 에이전트 실전 입문</strong>
+        <span id="mode">실습실</span>
+      </div>
+      <div class="controls">
+        <span id="provider"></span>
+        <button id="zoom" aria-pressed="false">글자 확대</button>
+        <button id="help">이용 안내</button>
+      </div>
+    </div>
+  </header>
+  <div class="wrap">
+    <div id="status" role="status"></div>
+    <div id="errors" role="alert"></div>
+    <main id="main">
+      <p class="opening">수업 상태를 확인하고 있습니다.</p>
+      <noscript>브라우저에서 자바스크립트를 허용한 뒤 다시 열어 주세요.</noscript>
+    </main>
+    <footer>
+      <span id="footnote" hidden></span>
+      <a id="other" href="/agent-studio/teacher">강사 관리</a>
+    </footer>
+  </div>
+  <dialog id="overlay" aria-labelledby="modalTitle"></dialog>
+  <div id="toast" role="status"></div>
+</body>
+</html>
