@@ -123,3 +123,13 @@ export function readState(key) {
     return null;
   }
 }
+
+export function boardButton(week, paused = false) {
+  return btn(
+    'board',
+    '<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="7" r="3.6"/><path d="M2 20v-1a7 5 0 0 1 14 0v1m0-16a3 3 0 0 1 0 6m2 4c3 1 4 2 4 6"/></svg>함께 보기',
+    'board-button',
+    paused,
+    `id="share-review" data-week="${week}"`,
+  );
+}

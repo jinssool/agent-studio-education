@@ -1,3 +1,4 @@
+import { board } from './board.mjs';
 import {
   check,
   token,
@@ -65,19 +66,22 @@ export function classroom(
   check(!demo || (local && !env.VERCEL));
   const pass = demo ? 'studio-demo' : env.STUDIO_TEACHER_PASSWORD;
   const usable = store.configured && Boolean(pass?.length >= 16 || demo);
-  const paid = env.STUDIO_ENABLE_AI === '1' && usable;
+  // Practice uses the same teacher, admission and expiry checks as a paid class.
+  const practice = env.STUDIO_PRACTICE_ENABLED === '1' && usable;
+  const paid = !practice && env.STUDIO_ENABLE_AI === '1' && usable;
   const ready = ['GEMINI', 'GEMINI', 'OPENAI', 'GEMINI'].map(
-    (p) => demo || Boolean(paid && env[p + '_API_KEY']),
+    (p) => demo || practice || Boolean(paid && env[p + '_API_KEY']),
   );
   const tx = store.transaction;
   const active = new Map();
   function publicRoom(room, now) {
-    if (!room) return { now, demo, ready, room: null };
+    if (!room) return { now, demo, practice, ready, room: null };
     const { id, code, week, status, ends, capacity, budget, spent, held, uncertain, pending, seats, usage } =
       room;
     return {
       now,
       demo,
+      practice,
       ready,
       room: {
         id,
@@ -97,7 +101,7 @@ export function classroom(
     };
   }
   function student(room, key, now, hadCookie) {
-    const base = { now, demo, status: 'closed' };
+    const base = { now, demo, practice, status: 'closed' };
     if (!room || room.status === 'ended') return { ...base, status: hadCookie ? 'ended' : 'closed' };
     const { week, ends, status } = room;
     const s = find(room, key);
@@ -111,7 +115,7 @@ export function classroom(
         remaining: s.remaining,
         lastId: s.last?.id,
         lastKind: s.last?.kind,
-        voiceAvailable: week === 2 && ready[1],
+        voiceAvailable: !practice && week === 2 && ready[1],
       };
     const p = room.pending.find((p) => p.session === key);
     if (p) return { ...base, status: 'waiting', request: p.request, week, ends };
@@ -120,13 +124,14 @@ export function classroom(
   async function begin(req, id, kind, input, voice = false) {
     validId(id);
     check(typeof kind === 'string' && Object.hasOwn(reserve, kind));
+    check(!(practice && voice), 403, '연습 수업에서는 음성을 전송하지 않습니다.');
     check(voice === (kind === 'shop' || kind === 'career'));
     const key = seatHash(req),
       hold = reserve[kind];
     return tx(({ room: r }, now) => {
       const s = member(r, key);
       check(
-        ready[r.week - 1] && Object.hasOwn(s.remaining, kind),
+        !!r.practice === practice && ready[r.week - 1] && Object.hasOwn(s.remaining, kind),
         403,
         '현재 주차에서 허용되지 않은 작업입니다.',
       );
@@ -221,7 +226,7 @@ export function classroom(
     try {
       let projected = 0;
       const ctx = {
-        demo,
+        demo: practice || demo,
         env,
         signal,
         usage,
@@ -241,7 +246,7 @@ export function classroom(
       return json(await finish(job, payload, usage, Boolean(ctx.incomplete)));
     } catch (error) {
       ctrl.abort();
-      await finish(job, null, usage, !demo).catch(() => {});
+      await finish(job, null, usage, !(practice || demo)).catch(() => {});
       throw error instanceof Failure
         ? error
         : new Failure(
@@ -287,6 +292,14 @@ export function classroom(
         }
         check(!!b && typeof b === 'object' && !Array.isArray(b));
       }
+      if (path === 'board' || path === 'teacher/board') {
+        return json(await tx((st, now) => {
+          const teacher = path === 'teacher/board';
+          if (teacher) coach(st, req, now);
+          else member(st.room, key);
+          return board(st, now, { teacher, key, method, data: b });
+        }));
+      }
       if (path === 'login' && method === 'POST') {
         check(
           await tx((st, now) => recordAttempt(st, now, 'login:' + ip, 8)),
@@ -322,6 +335,7 @@ export function classroom(
             check(ready[week - 1], 409, '선택한 모델이 준비되지 않았습니다.');
             st.room = {
               id: token(),
+              practice,
               code: code(),
               week,
               capacity: integer(b.capacity, 1, 10),
@@ -360,7 +374,7 @@ export function classroom(
                 r.seats.push({
                   seat: r.seats.length + 1,
                   session: p.session,
-                  remaining: { ...quotas[r.week - 1] },
+                  remaining: practice && r.week === 2 ? { chat: quotas[1].chat } : { ...quotas[r.week - 1] },
                   status: 'idle',
                   ids: [],
                   log: [],
@@ -371,6 +385,7 @@ export function classroom(
             case 'release':
               check(s);
               cancel(r, s);
+              if (r.notes) r.notes = r.notes.filter((note) => note.owner !== s.session);
               s.session = null;
               s.status = 'released';
               delete s.last;

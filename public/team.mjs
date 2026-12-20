@@ -1,4 +1,4 @@
-import { by, btn, head, empty, field, esc, error, modal, note, save, toast } from '/agent-studio/ui.mjs';
+import { by, btn, head, field, esc, error, modal, save, toast } from '/agent-studio/ui.mjs';
 import { facts } from '/agent-studio/lib/data.mjs';
 const names = ['분석가', '기획자', '작가', '검수자'];
 const inputs = ['원자료', '원자료', '분석 결과 + 기획안', '작가의 초안'];
@@ -79,8 +79,7 @@ export function create({ control, run, paint, trace, get }) {
       .join('')}</div>`;
   function settings() {
     return `<div class="gap">${field('instruction', '독자와 작성 지침', prompt, 3)}</div>
-      <div class="actions">${control('initial', '초안 작성', 'draft', 'primary', !!original)}
-      ${btn('settings', '역할 설정', '', !original)}</div>
+      <div class="actions final-action">${original ? btn('settings', '역할 설정', 'primary full') : control('initial', '초안 작성', 'draft', 'primary full')}</div>
       ${
         original
           ? `<div class="divide"><h3>작업 순서</h3><div class="flow gap-small"><span>분석가<br>기획자</span><b>→</b><span>작가</span><b>→</b><span>검수자</span></div></div>`
@@ -97,7 +96,7 @@ export function create({ control, run, paint, trace, get }) {
         <textarea rows="2" id="role${i}" maxlength="600">${esc(r.instruction)}</textarea></div>`,
         )
         .join('')}
-      <div class="actions">${control('runTeam', 'AI 팀 실행', 'team')}</div>`;
+      <div class="actions final-action">${control('runTeam', 'AI 팀 실행', 'team', 'primary full')}</div>`;
   }
   function teamOut() {
     return `<div class="stack gap">
@@ -105,7 +104,7 @@ export function create({ control, run, paint, trace, get }) {
       ${textBlock('작가 · 팀 초안', outputs[2])}
       ${textBlock('검수자 · 확인 근거', outputs[3])}
       <div>${field('revision', '작가에게 보낼 수정 의견', revision, 2)}</div>
-      <div class="row">${control('revise', '수정 요청', 'revise')}${btn('compare', '검수 비교')}
+      <div class="row">${control('revise', '수정 요청', 'revise')}${btn('compare', '검수 비교', 'secondary')}
       ${oldTeam ? btn('prior', '이전 팀 결과', 'link') : ''}</div>
       <p id="reserve-video" role="status" hidden>남은 1회는 영상 대본 전용입니다.</p>
       ${edited ? textBlock('수정본', final) : ''}</div>`;
@@ -128,7 +127,7 @@ export function create({ control, run, paint, trace, get }) {
         ${control('video', '영상 대본 생성', 'revise', approved ? 'primary' : '', !approved || !!video)}</div>
       ${
         video
-          ? `<div>${field('video-text', '영상 대본', video, 4, 3500)}</div>
+          ? `<div>${field('video-text', '영상 대본', video, 6, 3500)}</div>
       <label><input type="checkbox" id="review-script" ${videoOK ? 'checked' : ''}>영상 대본과 승인한 소개문의 사실 관계 확인</label>`
           : ''
       }
@@ -137,43 +136,41 @@ export function create({ control, run, paint, trace, get }) {
        ${btn('json', '팀 설정 JSON', '', !approved)}${btn('guide', '팀 지침 TXT', '', !approved)}</div></div></div>`;
   }
   function layout() {
-    const left = `${head('가상 경력 자료')}${raw()}
-      ${
-        stage === 'roles'
-          ? roleEditor()
-          : stage === 'draft'
-            ? settings()
-            : `<div class="gap">${textBlock('팀 작성 지침', activePrompt)}</div>
+    const source = `<details class="team-source"><summary>가상 경력 자료 확인</summary>${raw()}</details>`;
+    if (stage === 'draft') {
+      const opening = original
+        ? `${outputs.length ? tabs() : ''}${source}${textBlock('단일 AI · 첫 초안', original)}`
+        : `<h2 class="task-title">멘토 지원 소개문을 써 볼까요?</h2>${head('가상 경력 자료')}${raw()}`;
+      return [opening + settings(), ''];
+    }
+    if (stage === 'roles') {
+      const products = ['근거 목록', '글의 구성', '소개문', '수정 의견'];
+      const transfer = `<details class="gap"><summary>역할과 전달 순서 보기</summary>
+        ${textBlock('단일 AI · 첫 초안', original)}
+        <div class="gap flow"><span>분석가<br>기획자</span><b>→</b><span>작가</span><b>→</b><span>검수자</span></div>
+        <div class="scroller gap"><table><thead><tr><th>역할</th><th>입력</th><th>결과</th></tr></thead><tbody>
+        ${names.map((n, i) => `<tr><td>${n}</td><td>${inputs[i]}</td><td>${products[i]}</td></tr>`).join('')}
+        </tbody></table></div></details>`;
+      return [source + roleEditor() + transfer, ''];
+    }
+    const context = `<div class="pair team-switch">${btn('settings', '역할 설정', 'link')}${btn('baseline', '첫 초안 대조', 'link')}</div>
+      <details class="team-source"><summary>가상 경력 자료와 역할별 지침</summary>
+        ${raw()}<div class="gap">${textBlock('팀 작성 지침', activePrompt)}</div>
         <div class="gap"><h3>역할별 자료 전달</h3>
         <div class="scroller gap"><table><thead><tr><th>역할</th><th>전달물</th><th>근거</th></tr></thead><tbody>
-        ${activeRoles.map((r, i) => `<tr><td>${names[i]}</td><td>${inputs[i]}</td><td>${r.refs.join(' ') || '없음'}</td></tr>`).join('')}</tbody></table></div></div>
-        <div class="actions">${btn('settings', '역할 설정')}${btn('baseline', '첫 초안 대조', 'link')}</div>
-        ${stage === 'compare' && review ? note('원자료에 없는 30%를 어느 검수자가 지적했는지 확인하세요.', 'info') : ''}`
-      }`;
-    const right = `${head(stage === 'roles' ? '역할과 전달 순서' : stage === 'compare' ? '검수 결과 비교' : stage === 'finish' ? '콘텐츠 확정' : '작성 결과', original ? tabs() : '')}
-      ${
-        !original
-          ? empty(4, '단일 AI와 팀의 결과 비교')
-          : stage === 'draft' || stage === 'roles'
-            ? `${textBlock('단일 AI · 첫 초안', original)}
-        ${
-          stage === 'roles'
-            ? `<div class="gap flow"><span>분석가<br>기획자</span><b>→</b><span>작가</span><b>→</b><span>검수자</span></div>
-          <div class="scroller gap"><table><thead><tr><th>역할</th><th>입력</th><th>결과</th></tr></thead><tbody>
-          ${names.map((n, i) => `<tr><td>${n}</td><td>${inputs[i]}</td><td>${['근거 목록', '글의 구성', '소개문', '수정 의견'][i]}</td></tr>`).join('')}</tbody></table></div>`
-            : note('역할 설정을 열어 각 AI의 작업 지침과 전달할 자료를 고르세요.', 'info')
-        }`
-            : stage === 'team'
-              ? teamOut()
-              : stage === 'compare'
-                ? comparison()
-                : finish()
-      }`;
-    return [left, right];
+        ${activeRoles.map((r, i) => `<tr><td>${names[i]}</td><td>${inputs[i]}</td><td>${r.refs.join(' ') || '없음'}</td></tr>`).join('')}
+        </tbody></table></div></div>
+        ${activeRoles.map((r, i) => `<div class="spec">${textBlock(names[i], r.instruction)}</div>`).join('')}
+      </details>`;
+    const title = stage === 'compare' ? '검수 결과 비교' : stage === 'finish' ? '콘텐츠 확정' : '작성 결과';
+    const result = stage === 'team' ? teamOut() : stage === 'compare' ? comparison() : finish();
+    return [context, head(title, tabs()) + result];
   }
   function move(s) {
+    const changed = s !== stage;
     stage = s;
     paint(['draft', 'roles', 'team', 'compare', 'finish'].indexOf(s) + 1);
+    if (changed) window.scrollTo(0, 0);
   }
   async function action(key) {
     let r;
@@ -184,6 +181,7 @@ export function create({ control, run, paint, trace, get }) {
           original = r.text;
           firstPrompt = prompt;
           move('draft');
+          window.scrollTo(0, 0);
         }
         return;
       case 'back':
@@ -221,6 +219,7 @@ export function create({ control, run, paint, trace, get }) {
           edited = true;
           unlock();
           move('team');
+          by('results').lastElementChild.lastElementChild.scrollIntoView({ block: 'nearest' });
           toast('작가의 수정본이 도착했습니다.');
         }
         return;
@@ -269,6 +268,7 @@ export function create({ control, run, paint, trace, get }) {
           video = r.text;
           videoOK = false;
           move('finish');
+          by('review-script').scrollIntoView({ block: 'nearest' });
         }
         return;
       case 'introTxt':

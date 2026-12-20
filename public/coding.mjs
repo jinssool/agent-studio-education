@@ -1,21 +1,9 @@
-import {
-  btn,
-  by,
-  esc,
-  empty,
-  field,
-  head,
-  modal,
-  note,
-  number,
-  save,
-  toast,
-  error,
-} from '/agent-studio/ui.mjs';
+import { btn, by, esc, field, head, modal, note, number, save, toast, error } from '/agent-studio/ui.mjs';
 import { sales } from '/agent-studio/lib/data.mjs';
 import { html, inspect, exportHtml, faulty } from '/agent-studio/lib/dashboard.mjs';
 
-const base = '월별 매출과 원가, 기타 비용, 잔액을 표로 만들고 잔액은 그래프로도 보여 줘. 잔액은 매출에서 원가와 기타 비용을 뺀 금액이야.';
+const base =
+  '월별 매출과 원가, 기타 비용, 잔액을 표로 만들고 잔액은 그래프로도 보여 줘. 잔액은 매출에서 원가와 기타 비용을 뺀 금액이야.';
 const add = '월을 선택하면 표와 그래프가 함께 바뀌게 해 줘. 전체 목록은 잔액 내림차순으로 정렬해 줘.';
 const issue =
   '3월 매출 1,100만 원에서 원가 600만 원과 기타 비용 250만 원을 빼면 잔액은 250만 원이야. 500만 원으로 표시되는 오류를 고치고 월 선택과 잔액 내림차순 정렬은 유지해 줘.';
@@ -55,14 +43,19 @@ export function create({ paint, path, control, run, trace }) {
   const current = () => versions[idx];
   function layout() {
     const v = current();
-    const left = `${head('가상 카페 매출표 (만 원)', btn('source', 'CSV 원본', 'link'))}
+    const sourceTable = `${head('가상 카페 매출표 (만 원)', btn('source', 'CSV 원본', 'link'))}
       ${table}
-      ${truth.includes(null) ? note('비용 미입력 월은 검산에서 제외합니다.', 'warn') : ''}
+      ${truth.includes(null) ? note('비용 미입력 월은 검산에서 제외합니다.', 'warn') : ''}`;
+    const left = `${
+      v
+        ? `<details class="source-table"><summary>원본 매출표 확인</summary>${sourceTable}</details>`
+        : `<h2 class="task-title">매출 분석 웹앱을 만들어 볼까요?</h2>${sourceTable}`
+    }
       <div class="gap">${field('instruction', v ? '수정 요청 내용' : '웹앱 요구사항', prompt, 3)}</div>
       <div class="row gap-small">${v ? btn('filter', '월 선택 예시', 'link') + btn('personal', '화면 변경 예시', 'link') : ''}${btn('rules', '제작 가능 항목', 'link')}</div>
       ${v && showError ? `<div class="gap">${field('diagnosis', '확인한 오류', diagnosis, 2)}</div>` : ''}
       ${failed ? note(esc(failed) + ' 이전에 확인한 버전을 유지합니다.', 'error') : ''}
-      <div class="actions">${v ? control('edit', '수정 요청', 'edit') + btn('fault', '오류 사본', '', !v.valid) + (!showError ? btn('report', '오류 입력', 'link') : '') : control('build', '웹앱 생성', 'build')}</div>
+      <div class="actions build-actions">${v ? btn('fault', '오류 사본', 'secondary', !v.valid) + (!showError ? btn('report', '오류 입력', 'link') : '') + control('edit', '수정 요청', 'edit') : control('build', '웹앱 생성', 'build', 'primary full')}</div>
       ${
         versions.length
           ? `<div class="divide"><div class="pair"><h3>버전 관리</h3>${btn('versions', '버전 복원', 'link')}</div>
@@ -70,22 +63,17 @@ export function create({ paint, path, control, run, trace }) {
         ${baseline >= 0 && baseline !== idx ? `<details class="gap"><summary>보관한 버전과 변경 사항 비교</summary>${diff(versions[baseline], v)}</details>` : ''}</div>`
           : ''
       }`;
+    if (!v) return [left, ''];
     const right = `${head(
-      v ? `실행 화면　<span class="accent small">${v.label}</span>` : '실행 화면',
-      v
-        ? `<div class="row">${btn('code', '코드 보기', 'link')}${btn('keep', '버전 보관', 'compact', !v.valid)}</div>`
-        : '',
+      `실행 화면　<span class="accent small">${v.label}</span>`,
+      `<div class="row">${btn('code', '코드 보기', 'link')}${btn('keep', '버전 보관', 'compact', !v.valid)}</div>`,
     )}
-      ${
-        v
-          ? `<iframe id="preview" title="생성한 매출 분석 웹앱" sandbox="" referrerpolicy="no-referrer"></iframe>
+      <iframe id="preview" title="생성한 매출 분석 웹앱" sandbox="" referrerpolicy="no-referrer"></iframe>
       <div class="pair gap-small"><b class="${v.valid ? 'good' : 'alert'}">${v.valid ? '원본 검산 일치' : '원본 검산 불일치'}</b>
       <span class="small">${v.balances.map((b, i) => `${i + 1}월 <b class="${truth[i] === b ? '' : 'alert'}">${number(b)}</b>`).join('　')}만 원</span></div>
       ${!v.valid ? note('기타 비용이 빠진 계산식입니다. 표시 금액과 원본 잔액을 대조하고 수정 요청을 보내세요.', 'warn') : ''}
       <div class="save"><div class="pair"><label><input type="checkbox" id="confirm-code" ${confirmed ? 'checked' : ''} ${v.valid ? '' : 'disabled'}>계산값과 화면 동작 확인</label>
-        ${btn('html', 'HTML 저장', 'primary', true, 'id="html"')}</div></div>`
-          : empty(3, '매출 분석 웹앱 미리보기')
-      }`;
+        ${btn('html', 'HTML 저장', 'primary', true, 'id="html"')}</div></div>`;
     return [left, right];
   }
   function choose(i) {
@@ -110,6 +98,7 @@ export function create({ paint, path, control, run, trace }) {
       { 잔액: check.balances, 계산일치: check.valid, 월선택: check.filter },
     );
     paint(isCopy || versions.length > 1 ? 4 : 3);
+    window.scrollTo(0, 0);
   }
   function enable() {
     if (by('html')) by('html').disabled = !(loaded && confirmed && current()?.valid);
@@ -219,6 +208,7 @@ export function create({ paint, path, control, run, trace }) {
         choose(+b.dataset.index);
         trace('버전 복원', v.label, current().label);
         paint(5);
+        window.scrollTo(0, 0);
         return;
       case 'html':
         if (confirmed && loaded && v.valid) {

@@ -65,7 +65,7 @@ export function budgetEditor(order) {
   .fields{display:grid;gap:6px;align-items:center;grid-template-columns:36px repeat(3,minmax(0,1fr));margin:8px 0 12px}
   .fields input{position:static;opacity:1;width:100%;font:inherit;padding:6px;border:1px solid #91a3b4;border-radius:4px;text-align:right;color:inherit}
   .loss b,.loss td:last-child{color:#a32a22}.loss i{background:#a32a22}
-  .bar i{max-width:calc(100% - 138px)}.line div{grid-template-columns:34px 1fr auto}
+  .bar{--number-width:100px}.line div{grid-template-columns:34px 1fr auto}
   td,th,b{overflow-wrap:anywhere}table{table-layout:fixed}th:first-child{width:38px}
   @media(max-width:480px){body{padding:10px}td,th{font-size:13px}#status{display:block;margin-top:6px}.fields{font-size:14px;gap:4px;grid-template-columns:28px repeat(3,minmax(0,1fr))}.fields input{padding:6px 2px}.column b{font-size:12px}}
   </style><div id="amount-tools"><button id="edit-amounts">금액 변경</button><button id="restore-amounts">원본 복원</button><span id="status" role="status"></span></div>

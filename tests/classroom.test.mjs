@@ -184,3 +184,56 @@ test('다른 서버 인스턴스 사이에서 마지막 예산 동시 확보 방
   );
   assert.equal(results.filter(Boolean).length, 1);
 });
+
+test('후기는 같은 수업에서만 읽히고 좌석 양도와 수업 종료 시 삭제된다', async () => {
+  const { app, teacher, join, control } = await create();
+  const a = await join(), b = await join(), blank = client(app);
+  assert.equal((await blank.send('board')).status,403);
+  assert.equal((await a.send('teacher/board')).status,401);
+  const {room} = (await a.send('board')).data;
+  assert.equal((await a.send('board',{room,text:'   '})).status,400);
+  assert.equal((await a.send('board',{room,text:'010-0000-0000'})).status,400);
+  assert.equal((await a.send('board',{room,text:'가격보다 상태'})).status,200);
+  const n = (await b.send('board')).data.notes[0];
+  assert.deepEqual(Object.keys(n).sort(),['id','label','mine','text']);
+  assert.equal(n.mine,false);
+  assert.equal((await b.send('board',{room,id:n.id},'PATCH')).status,403);
+  assert.equal((await a.send('board',{room,text:'제품 상태'})).data.notes.length,1);
+  assert.equal((await teacher.send('teacher/board')).data.notes[0].text,'제품 상태');
+  await control('pause');
+  assert.equal((await a.send('board')).status,409);
+  await control('resume');
+  assert.equal((await teacher.send('teacher/board',{room,id:n.id},'PATCH')).data.notes.length,0);
+  await a.send('board',{room,text:'삭제 확인'});
+  await control('release',{seat:1});
+  assert.equal((await b.send('board')).data.notes.length,0);
+  assert.equal((await a.send('board')).status,403);
+  await b.send('board',{room,text:'종료 확인'});
+  await control('end');
+  assert.equal((await b.send('board')).status,403);
+  assert.equal(await app.tx(st=>st.room.notes),undefined);
+});
+test('예시 응답 수업은 운영용 암호를 확인하고 외부 호출을 차단한다', async () => {
+  const pass = randomUUID();
+  const app=classroom({VERCEL:'1',STUDIO_PRACTICE_ENABLED:'1',STUDIO_ENABLE_AI:'1',STUDIO_TEACHER_PASSWORD:pass},{local:true});
+  const t=client(app),s=client(app);
+  assert.equal((await t.send('login',{password:'studio-demo'})).status,401);
+  const success=(await t.send('login',{password:pass})).data;
+  assert.equal(success.demo,false);assert.equal(success.practice,true);
+  const {room}=(await t.send('classes',{week:1,budget:2000,minutes:90,capacity:1})).data;
+  const {request}=(await s.send('join',{code:room.code})).data;
+  await t.send('classes/'+room.id,{action:'approve',request},'PATCH');
+  assert.equal((await s.send('runs',shopping())).status,200);
+  const state=(await t.send('classes')).data.room;
+  assert.equal(state.spent,0);assert.equal(state.held,0);
+  assert.equal(state.seats[0].remaining.newGoods,1);
+  await assert.rejects(app.begin(s.request('voice'),randomUUID(),'shop',{},true),/음성/);
+});
+test('서로 다른 수강생의 동시 등록과 중복 클릭은 좌석마다 한 줄만 남긴다',async()=>{
+  const {join,teacher}=await create();
+  const users=await Promise.all([join(),join(),join()]);
+  const {room}=(await users[0].send('board')).data;
+  await Promise.all(users.flatMap((s,i)=>[1,2].map(()=>s.send('board',{room,text:'선택 '+i}))));
+  assert.equal((await teacher.send('teacher/board')).data.notes.length,3);
+  assert.equal((await users[0].send('board',{room:'other',text:'다른 교실'})).status,403);
+});

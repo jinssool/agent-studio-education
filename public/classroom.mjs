@@ -18,7 +18,8 @@ const seconds = () => Math.ceil(((state?.room?.ends ?? state?.ends ?? 0) - Date.
 function zoom(on) {
   document.documentElement.classList.toggle('large', on);
   by('zoom').setAttribute('aria-pressed', String(on));
-  by('zoom').textContent = on ? '기본 크기' : '글자 확대';
+  by('zoom-label').textContent = on ? '기본 크기' : '글자 확대';
+  by('zoom').setAttribute('aria-label',by('zoom-label').textContent);
   saveState('large', on ? '1' : '0');
 }
 zoom(readState('large') === '1');
@@ -33,17 +34,19 @@ by('help').onclick = () =>
   <p>일시정지 중에도 수업 시간은 흘러갑니다. 종료하면 모든 좌석에서 AI 호출이 차단됩니다. 수강생이 결과를 저장했는지 먼저 확인해 주세요.</p></div>`
       : `<div class="stack">
   <p>강사가 안내한 코드를 입력해 입장을 요청하세요. 화면의 요청 번호를 강사에게 보여 주면 승인 후 실습실이 열립니다.</p>
-  <p>강사의 시연을 본 뒤 각자 지시를 입력하고 실행하세요. 실행 기록에서 입력과 결과를 확인할 수 있습니다. 화면 위에는 남은 시간과 실행 횟수가 표시됩니다.</p>
-  <p>수업용 가상 자료만 사용하세요. 수업 중 입력한 내용은 이번 주 AI 서비스에 전달됩니다. 실제 경력이나 연락처 등 개인정보는 입력하지 마세요.</p>
+  <p>강사의 시연을 본 뒤 각자 지시를 입력하고 실행하세요. 실행 기록에서 입력과 결과를 확인할 수 있습니다. 화면 위의 남은 시간을 누르면 좌석 번호와 실행 횟수가 표시됩니다.</p>
+  <p>수업용 가상 자료만 사용하세요. ${state?.practice ? '이 수업은 도구를 실행하고 정해진 규칙으로 답변을 만듭니다. 외부 AI 호출은 없습니다.' : '수업 중 입력한 내용은 이번 주 AI 서비스에 전달됩니다.'} 실제 경력이나 연락처 등 개인정보는 입력하지 마세요.</p>
   ${state?.week === 1 ? '<p>예산과 지역, 회원 할인은 화면에 지정한 조건을 따릅니다. 문의 초안은 파일에만 저장되며 실제로 전송되지 않습니다.</p>' : ''}
-  ${state?.week === 2 ? '<p>헤드셋을 쓰고 다섯 명씩 교대로 연결하세요. 대화 역할을 바꾸면 앞선 대화는 지워집니다. 모의 시험에서는 문자로 대화를 연습하세요.</p>' : ''}
+  ${state?.week === 2 ? '<p>문자로 대화하고 기기의 한국어 음성으로 답변을 들어 보세요. 대화 역할을 바꾸면 앞선 대화는 지워집니다.</p>' : ''}
+  <p>‘함께 보기’에 쓴 글은 이번 수업에서만 공유됩니다. 내 글은 수정하거나 삭제할 수 있습니다.</p>
   <p>파일은 현재 사용 중인 기기에 저장됩니다. 새로고침하면 작업 내용이 지워져도 남은 횟수는 그대로입니다. 창을 닫기 전에 파일을 저장하세요.</p></div>`,
   );
 
 function entrance(s) {
   if (s.status === 'waiting') {
     return `<section class="join-screen" aria-labelledby="join-title">
-      <h1 id="join-title">입장 승인 대기</h1>
+      <div class="join-icon"><svg aria-hidden="true" width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h12m-5-5 5 5-5 5M13 3h7v18h-7"/></svg></div>
+    <h1 id="join-title">입장 승인 대기</h1>
       <p>요청 번호를 강사에게 보여 주세요.<br>승인되면 자동으로 입장합니다.</p>
       <div class="request-number">내 요청 번호<strong class="display-code">${esc(s.request)}</strong></div>
       ${btn('refresh', '승인 상태 확인', 'full')}
@@ -54,14 +57,16 @@ function entrance(s) {
     ? '강사가 안내한 수업 코드 6자리를 입력하세요.'
     : '강사가 수업을 열면 코드를 입력할 수 있습니다.';
   return `<section class="join-screen" aria-labelledby="join-title">
+    <div class="join-icon"><svg aria-hidden="true" width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h12m-5-5 5 5-5 5M13 3h7v18h-7"/></svg></div>
     <h1 id="join-title">수업 입장</h1>
-    <p id="join-hint">${hint}</p>
     <form id="enter">
+      <label for="code">수업 코드</label>
       <input id="code" name="code" aria-label="수업 코드" aria-describedby="join-hint"
         type="text" inputmode="numeric" autocomplete="off" pattern="[0-9]{6}" maxlength="6"
         placeholder="수업 코드 6자리" title="숫자 6자리를 입력하세요." required ${open ? '' : 'disabled'}>
       <button class="primary full" ${open ? '' : 'disabled'}>입장 요청</button>
     </form>
+    <p id="join-hint">${hint}</p>
     ${open ? '' : btn('refresh', '수업 상태 다시 확인', 'link')}
   </section>`;
 }
@@ -79,6 +84,10 @@ function tick() {
           ? '종료까지 5분 이내입니다. 작업 중인 결과를 파일로 저장하세요.'
           : '';
     if (stopped) by('status').innerHTML += ' ' + btn('return', '입장 화면', 'link');
+    if (by('share-review')) {
+      by('share-review').hidden = stopped;
+      by('share-review').disabled = held;
+    }
     view.tick(left, stopped || held);
   }
 }
@@ -86,7 +95,7 @@ function accept(s) {
   const prev = state;
   state = s;
   serverOffset = (s.now || Date.now()) - Date.now();
-  by('provider').textContent = s.demo
+  by('provider').textContent = s.practice ? (s.seat || faculty ? '예시 응답 수업' : '') : s.demo
     ? '모의 시험 · AI 미연결'
     : !faculty && s.week && s.seat
       ? (s.week === 3 ? 'OpenAI' : 'Gemini') + ' 연결 수업'
@@ -166,11 +175,13 @@ async function write(path, method, data) {
   }
 }
 if (faculty) {
+  document.body.classList.add('faculty');
+  by('mode').hidden = false;
   by('mode').textContent = '강사 관리';
   by('other').href = '/agent-studio';
   by('other').textContent = '수강생 입장 화면';
   by('footnote').hidden = false;
-  by('footnote').textContent = '강사 화면에는 좌석 상태와 사용량만 표시됩니다.';
+  by('footnote').textContent = '수강생의 요청 번호와 화면의 번호를 대조한 후 승인하세요.';
 }
 document.addEventListener('submit', (e) => {
   e.preventDefault();

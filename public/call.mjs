@@ -46,52 +46,58 @@ export function create({ control, get, paint, seconds, run, refresh, trace, acti
   function layout() {
     const talking = !!live || waiting;
     const choice = slot?.available ? slot.hour : slot?.alternative;
-    const left = `${head('대화 설정', `<strong class="accent">${roleLabel()}</strong>`)}
-      <div class="panel"><h3>${shop ? '가족 모임 · 가상 식당' : '가상 지원자 · 매장 운영'}</h3>
-        <p>${shop ? '토요일 오후 6시, 6명 독립실과 주차 두 대를 문의하세요. 안내 도중 인원을 8명으로 바꿔 보세요.' : '매장에서 재고 관리와 신입 교육을 맡았던 경험을 말해 보세요. 이전 통화의 예약 정보는 전달되지 않습니다.'}</p></div>
+    const started = !!(talking || history.length || slot);
+    const guide = `<div class="panel briefing"><h3>${shop ? '가족 모임 · 가상 식당' : '가상 지원자 · 매장 운영'}</h3>
+      <p>${shop ? '토요일 오후 6시에 6명이 쓸 독립실과 주차 두 대를 문의하세요. 안내 도중 인원을 8명으로 바꿔 보세요.' : '매장에서 재고 관리와 신입 교육을 맡았던 경험을 말해 보세요. 이전 통화의 예약 정보는 전달되지 않습니다.'}</p></div>
       <div class="gap">${field('instruction', shop ? '음성 비서 지침' : '인터뷰 지침', instruction, 3, 140)}</div>
-      ${get().demo ? '' : '<p class="gap">통화 시 음성과 지침을 Gemini에 전송합니다. 개인정보는 말하지 마세요.</p>'}
-      <div class="actions">${btn('mic', checking ? '확인 중지' : '마이크 확인', '', talking)}
-       ${talking ? btn('hang', waiting ? '연결 취소' : '통화 종료', 'danger') : control('call', '통화 시작', role())}
-       <strong class="end" id="voice-time">${live ? remaining() : waiting ? '연결 중' : '최대 2분'}</strong></div>
+      ${get().practice ? '<p class="gap-small">예시 응답 수업에서는 문자를 보내고 기기의 음성으로 답변을 듣습니다.</p>' : get().demo ? '' : '<p class="gap-small">통화 시 음성과 지침을 Gemini에 전송합니다. 개인정보는 말하지 마세요.</p>'}`;
+    const left = `<div class="phone-setup">
+      <div class="heading"><h2>${shop ? '모임 식당에 문의해 볼까요?' : '경력 인터뷰를 시작해 볼까요?'}</h2>
+      ${shop && !started ? btn('career', '경력 인터뷰', 'link') : ''}</div>
+      ${started ? `<details class="brief"><summary>${roleLabel()} · 대화 설정</summary>${guide}</details>` : guide}
+      <div class="phone-buttons">
+        <strong id="voice-time" ${get().practice ? 'hidden' : ''}>${live ? remaining() : waiting ? '연결 중' : '최대 2분'}</strong>
+        ${btn('mic', checking ? '확인 중지' : '마이크 확인', 'secondary', talking)}
+        ${get().practice ? btn('speak', '답변 듣기', 'primary', !history.length) : talking ? btn('hang', waiting ? '연결 취소' : '통화 종료', 'danger') : control('call', '통화 시작', role())}
+      </div>
       <div id="audio-info" role="status">${esc(device)}</div>
       <meter id="level" class="full" min="0" max="100" value="${volume}" aria-label="마이크 소리 크기" ${checking ? '' : 'hidden'}></meter>
-      <div class="divide">
-        <label class="caption" for="message">문자 대화</label>
-        <textarea id="message" rows="2" maxlength="600" ${talking ? 'disabled' : ''}>${esc(message)}</textarea>
-        <div class="row gap-small">${control('send', '문자 전송', 'chat', 'compact', talking)}
-        ${btn('example', '예시 입력', 'link', talking)}</div>
-      </div>`;
-    const right = `${head(shop ? '섭외 기록' : '인터뷰 기록', talking ? mark(waiting ? '연결 중' : '통화 중', 'on') : mark(history.length ? '대화 기록' : '대기'))}
-      ${
-        shop
-          ? `<div class="stock">
-        <div><span>변경 전</span><h3>${before ? '<s>' + esc(roomLabel(before)) + '</s>' : '—'}</h3></div>
-        <b>→</b><div><span>희망 조건</span><h3 class="${slot && !slot.available ? 'alert' : 'accent'}">${esc(roomLabel(slot))}</h3></div>
       </div>
-      ${slot ? `<p class="gap-small">토요일 · 독립실 · 주차 ${esc(slot.cars)}대${slot.alternative ? '　<strong class="accent">대안 ' + timeLabel(slot.alternative) + ' 가능</strong>' : ''}</p>` : ''}`
-          : ''
-      }
+      <div class="text-conversation" ${talking ? 'hidden' : ''}>
+        <div class="pair"><label class="caption" for="message">문자 대화</label>${btn('example', '예시 입력', 'link', talking)}</div>
+        <div class="composer"><textarea id="message" rows="2" maxlength="600" placeholder="문의할 내용을 입력해 주세요."  ${talking ? 'disabled' : ''}>${esc(message)}</textarea>
+          ${control('send', '문자 전송', 'chat', 'primary', talking)}</div>
+      </div>`;
+    const right = `<div class="conversation" ${started ? '' : 'hidden'}>
+      ${head(shop ? '섭외 기록' : '인터뷰 기록', talking ? mark(waiting ? '연결 중' : '통화 중', 'on') : mark(history.length ? '대화 기록' : '대기'))}
+      ${shop ? `<div class="stock">
+        ${before ? `<div><span>변경 전</span><h3><s>${esc(roomLabel(before))}</s></h3></div><b>→</b>` : ''}
+        <div><span>희망 조건</span><h3 class="${slot && !slot.available ? 'alert' : 'accent'}">${esc(roomLabel(slot))}</h3></div>
+        ${slot?.alternative ? `<div><span>대안</span><h3 class="accent">${timeLabel(slot.alternative)} 가능</h3></div>` : ''}
+        </div>
+        ${slot ? `<p class="gap-small">토요일 · 독립실 · 주차 ${esc(slot.cars)}대</p>` : ''}` : ''}
       ${transcript()}
       ${cut ? note('말 끊기 감지 · 앞선 안내를 중단했습니다. 최신 조회 결과를 확인하세요.', 'info') : ''}
-      ${
-        shop
-          ? `<div class="divide"><div class="pair"><h3>문의 메모</h3>${slot ? mark(handover ? '결정 기록' : '예약 미확정') : ''}</div>
-        ${slot ? `<div class="actions">
-          ${btn('handover', '예약 보류', 'primary compact', talking)}
-          ${choice ? btn('approveTime', (choice - 12) + '시 승인 (수업용)', 'compact', talking) : ''}
-        </div>` : ''}
-        ${handover ? `<p class="verbatim gap-small">${esc(handover)}</p>` : ''}
-        <div class="actions">${btn('saveShop', '문의 메모 저장', '', !handover || talking)}
-        ${btn('career', '경력 인터뷰', handover ? 'primary' : '', talking)}</div></div>`
-          : `<div class="divide"><h3>발화에 근거한 경력 요약</h3>
+      </div>
+      ${shop ? `<div class="decision" ${!started || talking ? 'hidden' : ''}>
+        ${slot ? `<div class="pair"><h3>문의 메모</h3>${mark(handover ? '결정 기록' : '예약 미확정')}</div>
+          <div class="actions">
+            ${btn('handover', '예약 보류', handover ? 'secondary' : 'primary', talking)}
+            ${choice ? btn('approveTime', (choice - 12) + '시 승인 (수업용)', '', talking) : ''}
+          </div>` : ''}
+        ${handover ? `<p class="panel verbatim gap-small">${esc(handover)}</p>` : ''}
+        <div class="actions">
+          ${handover ? btn('saveShop', '문의 메모 저장', 'secondary', talking) : ''}
+          ${btn('career', '경력 인터뷰', handover ? 'primary' : 'link', talking)}
+        </div></div>`
+        : `<div class="decision" ${!started || talking ? 'hidden' : ''}><h3>발화에 근거한 경력 요약</h3>
           <textarea id="summary" rows="4" maxlength="3500" class="gap-small" aria-label="경력 요약" ${talking || !history.length ? 'disabled' : ''}>${esc(summary)}</textarea>
           <label class="gap-small"><input type="checkbox" id="quote-review" ${checked ? 'checked' : ''} ${talking || !history.length ? 'disabled' : ''}>실제로 말한 경험만 포함됐는지 확인</label>
-          <div class="actions">${btn('saveCareer', '경력 요약 저장', 'primary', !checked || !summary.trim())}</div></div>`
-      }`;
+          <div class="actions">${btn('saveCareer', '경력 요약 저장', 'primary full', !checked || !summary.trim())}</div></div>`}`;
     return [left, right];
   }
   function after() {
+    if (get().practice) window.speechSynthesis?.getVoices();
     by('instruction').disabled = !!live || waiting;
     by('lines').scrollTop = by('lines').scrollHeight;
     updateClock();
@@ -291,6 +297,28 @@ export function create({ control, get, paint, seconds, run, refresh, trace, acti
   }
   async function action(key) {
     switch (key) {
+      case 'speak': {
+        if (!get().practice || !active() || !history.length) return;
+        const synthesis = window.speechSynthesis;
+        const voice = synthesis?.getVoices().find(v => v.localService && /^ko/i.test(v.lang));
+        if (!voice) {
+          by('audio-info').textContent = '기기에 한국어 음성이 없습니다. 아래 대화 기록을 확인하세요.';
+          return;
+        }
+        if (synthesis.speaking || synthesis.pending) {
+          synthesis.cancel();
+          by('inputs').querySelector('[data-do=speak]').textContent = '답변 듣기';
+          return;
+        }
+        const sentence = new SpeechSynthesisUtterance(history.at(-1).text);
+        sentence.voice = voice;
+        sentence.lang = voice.lang;
+        const control = by('inputs').querySelector('[data-do=speak]');
+        control.textContent = '듣기 중지';
+        sentence.onend = sentence.onerror = () => { control.textContent = '답변 듣기'; };
+        synthesis.speak(sentence);
+        return;
+      }
       case 'mic':
         return checkMic();
       case 'call':
@@ -307,6 +335,7 @@ export function create({ control, get, paint, seconds, run, refresh, trace, acti
         by('message').focus();
         return;
       case 'send': {
+        if (get().practice) window.speechSynthesis?.cancel();
         if (checking) {
           closeMonitor();
           device = '마이크 확인을 중지했습니다.';
@@ -325,6 +354,7 @@ export function create({ control, get, paint, seconds, run, refresh, trace, acti
         checked = false;
         updateSlot(result.slot);
         paint(currentStep());
+        by('lines').scrollIntoView({block:'nearest'});
         return;
       }
       case 'handover':
@@ -334,11 +364,13 @@ export function create({ control, get, paint, seconds, run, refresh, trace, acti
         handover = memo(slot, key === 'handover' ? 'hold' : 'approve');
         trace('식당 문의 메모', slot, handover);
         paint(4);
+        by('results').querySelector('.decision').scrollIntoView({block:'nearest'});
         return;
       case 'saveShop':
         if (handover) save('식당섭외-문의메모.txt', handover);
         return;
       case 'career':
+        if (get().practice) window.speechSynthesis?.cancel();
         if (live || waiting || !shop) return;
         generation++;
         closeMonitor();
@@ -356,6 +388,7 @@ export function create({ control, get, paint, seconds, run, refresh, trace, acti
         clearTrace();
         trace('역할 전환', '경력 인터뷰', '새 대화 · 예약 조회 도구 해제');
         paint(5);
+        window.scrollTo(0, 0);
         return;
       case 'saveCareer':
         if (checked && summary.trim()) save('경력-인터뷰-요약.txt', summary);
@@ -380,6 +413,7 @@ export function create({ control, get, paint, seconds, run, refresh, trace, acti
         by('results').querySelector('[data-do=saveCareer]').disabled = !checked || !summary.trim();
     },
     pause() {
+      if (get().practice) window.speechSynthesis?.cancel();
       generation++;
       if (live || waiting) end('수업 상태가 변경되어 통화를 중지했습니다.');
       else if (checking) {

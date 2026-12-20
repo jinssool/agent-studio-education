@@ -1,4 +1,4 @@
-import { by, btn, esc, head, field, modal, save, number } from '/agent-studio/ui.mjs';
+import { by, btn, esc, field, modal, save, number } from '/agent-studio/ui.mjs';
 import { items } from '/agent-studio/lib/market.mjs';
 
 const categories = { maker: '두유제조기', headphones: '무선 헤드폰' };
@@ -36,79 +36,141 @@ const options = (values, current) =>
       ([v, title]) => `<option value="${esc(v)}" ${current === v ? 'selected' : ''}>${esc(title)}</option>`,
     )
     .join('');
-const detailButton = (r, n) =>
-  btn(
-    'source',
-    '원문',
-    'compact',
-    false,
-    `data-id="${esc(r.id)}" data-index="${n}" aria-label="${esc(r.id + ' ' + r.name)} 원문"`,
+const shapes = {
+  arrow: '<path d="M4 12h16m-7-7 7 7-7 7"/>',
+  next: '<path d="m9 6 6 6-6 6"/>',
+  back: '<path d="m15 6-6 6 6 6"/>',
+  tool: '<path d="M5 9v5q0 3 3 3h5M5 11h8"/><rect x="2" y="3" width="6" height="6" rx="1.5"/><rect x="13" y="8" width="7" height="5" rx="1"/><rect x="13" y="15" width="7" height="5" rx="1"/>',
+  reset: '<path d="M4 4v6h6M4 10A8 8 0 1 1 5 17"/>',
+  search: '<circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/>',
+  heart: '<path d="M12 21 3 12a5.6 5.6 0 0 1 8-8l1 1 1-1a5.6 5.6 0 1 1 8 8Z"/>',
+  download: '<path d="M12 3v12M7 10l5 5 5-5M3 16v4h18v-4"/>',
+};
+function glyph(name, size = 20) {
+  return `<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${shapes[name]}</svg>`;
+}
+let serial = 0;
+function productArt(p) {
+  const model = Math.max(
+    0,
+    ['모아 S', '담백 M', '소담 미니', '리듬 A', '온음 B', '소리 라이트'].indexOf(p.name) % 3,
   );
-function advert(category, used) {
+  const cols = [
+    ['#d6dcd9', '#f4f7f7', '#acb6bd', '#445161'],
+    ['#708d89', '#aec4bc', '#55756e', '#273d3b'],
+    ['#efc9a3', '#fae0bf', '#c19770', '#5f4a42'],
+  ][model];
+  const id = 'm' + ++serial,
+    a = 'url(#' + id + ')',
+    g = cols[3];
+  const h = [0, 2, 18][model];
+  return `<svg viewBox="0 0 112 120" aria-hidden="true" class="art"><defs><linearGradient id="${id}"><stop stop-color="${cols[2]}"/><stop offset=".33" stop-color="${cols[1]}"/><stop offset=".74" stop-color="${cols[0]}"/><stop offset="1" stop-color="${cols[2]}"/></linearGradient></defs>
+ <ellipse cx="55" cy="106" rx="40" ry="5" fill="#19231c" opacity=".10"/>
+ ${
+   p.category === 'maker'
+     ? `<g transform="translate(0 ${h}) scale(1 ${(100 - h) / 100})">
+ <path d="M75 35h8q12 0 11 13l-5 18q-2 9-14 9" fill="none" stroke="${g}" stroke-width="9" stroke-linecap="round"/>
+ <path d="M78 36h5q10 0 9 11l-4 18q-2 7-11 7" fill="none" stroke="white" opacity=".18" stroke-width="2"/>
+ <rect x="25" y="95" width="52" height="10" rx="5" fill="${g}"/>
+ <path d="M21 25h60l-3 69q0 9-9 9H33q-9 0-9-9Z" fill="${a}"/>
+ <path d="M21 26 10 22l12 13" fill="${cols[2]}"/>
+ ${model === 1 ? `<path d="M21 26h60l-2 40H23Z" fill="#c8ddd9"/><path d="M26 29h48l-2 34H29Z" fill="#e4f2ee"/><path d="M35 31v30" stroke="#fff" stroke-width="5"/><path d="M24 64h55" stroke="${g}" stroke-width="3"/><path d="M60 42h9m-7 6h7m-9 6h9" stroke="#73918d" stroke-width="2"/>` : `<path d="M34 38v23" stroke="#fff" opacity=".36" stroke-width="4" stroke-linecap="round"/><path d="M23 70h56" stroke="${cols[2]}"/>`}
+ <path d="M20 27v-7q0-7 8-7h46q8 0 8 7v7Z" fill="${g}"/><rect x="39" y="8" width="25" height="7" rx="3" fill="${g}"/><path d="M21 23h60" stroke="${cols[1]}" opacity=".4"/>
+ <rect x="34" y="74" width="34" height="20" rx="9" fill="${g}"/><circle cx="44" cy="84" r="4" fill="none" stroke="white" stroke-width="1.4"/><path d="M54 83h8m-7 3h5" stroke="white" stroke-width="1.5"/>
+ </g>`
+     : `<path d="M17 75V52a39 39 0 0 1 78 0v23" stroke="${g}" stroke-width="12" fill="none"/><path d="M17 64V52a39 39 0 0 1 78 0v12" stroke="${a}" stroke-width="8" fill="none"/>${[1, -1].map((n) => `<g transform="translate(${56 + n * 30} 79) rotate(${14 * n})"><rect x="-16" y="-24" width="30" height="49" rx="13" fill="${g}"/><rect x="${n > 0 ? -5 : -18}" y="-21" width="23" height="43" rx="10" fill="${a}"/></g>`).join('')}`
+ }</svg>`;
+}
+
+function ads(category, used) {
   const list = items.filter((i) => i.category === category && i.market === (used ? 'used' : 'new'));
-  return `${head(used ? '중고 판매글' : '상품 광고', '<strong class="accent">가상 자료</strong>')}
-    <div class="samples">${list
-      .map(
-        (r) => `<div class="sample">
-      <div class="pair"><h3><span class="market-id">${esc(r.id)}</span>${esc(r.name)}</h3>
-        <strong>${esc(won(r.price - r.discount))}${r.discount ? '부터' : ''}</strong></div>
-      <div class="pair gap-small"><span>${esc(r.ad)}</span>
-        <span class="listing-data">${used ? esc(r.region + ' · ' + r.status) : '평점 ' + esc(r.rating) + ' / 5'}</span></div>
-    </div>`,
-      )
-      .join('')}</div>`;
+  modal(
+    used ? '중고 판매글' : '상품 광고',
+    `<div class="shop-detail"><b>수업용 가상 자료</b>
+  ${list
+    .map(
+      (p) => `<div class="shop-item">${productArt(p)}<div>
+    <h3>${esc(p.name)} · ${won(p.price - p.discount)}${p.discount ? '부터' : ''}</h3>
+    <p>${esc(p.ad)}</p><p>${used ? esc(p.region + ' · ' + p.status) : '평점 ' + esc(p.rating) + ' / 5'}</p></div></div>`,
+    )
+    .join('')}</div>`,
+    btn('close', '확인', 'primary'),
+  );
 }
-function results(record, n, before, changed) {
-  const { used, result } = record;
+
+function results(record, n, before) {
+  const { used, input, result } = record;
   const best = pick(record);
-  const old = (r) => before?.result.items.find((v) => v.id === r.id);
-  return `${head(used ? '중고 매물 분석' : '광고·후기 분석', btn('tools', '도구 호출 보기', 'link'))}
-    <div class="pair" id="analysis" tabindex="-1"><strong class="accent">${n + 1}차　${esc(summary(record))}</strong>
-    <strong class="accent">가상 자료</strong></div>
-    <p id="shop-pending" class="note warn" ${changed ? '' : 'hidden'}>입력한 조건이 바뀌었습니다. 아래는 이전 실행 결과입니다.</p>
-    <div class="market-note ${best ? '' : 'hold'}">
-      <h3>${best ? `${used ? '확인 후 거래 후보' : '추천 후보'}　${esc(label(best))}` : '추천 보류'}</h3>
-      <p>${esc(result.note)}</p>
+  const source = (r, text, cls = '', hint = '') =>
+    btn(
+      'source',
+      text,
+      cls,
+      false,
+      `data-id="${esc(r.id)}" data-index="${n}" ${hint ? `aria-label="${esc(hint)}"` : ''}`,
+    );
+  const list = result.items
+    .map((r) => {
+      const old = before?.result.items.find((p) => p.id === r.id);
+      const prior = old && old.total !== r.total ? `<del>${won(old.total)}</del>` : '';
+      const reason = r.reason || (r === best ? '추천 후보' : '조건 충족');
+      return source(
+        r,
+        `<span class="thumb">${productArt(r)}</span>
+      <span class="b-info"><b>${esc(r.name)}</b><span class="${r === best ? 'best' : ''}">${esc(reason)}</span></span>
+      <span class="b-price">${prior}<strong>${won(r.total)}</strong><span>원문 ${glyph('next', 16)}</span></span>`,
+        '',
+        `${r.name} ${won(r.total)} ${reason} 원문`,
+      );
+    })
+    .join('');
+  const description = used ? input.region : input.member ? '회원 할인 적용' : '비회원';
+  const candidate = used ? '확인 후 거래 후보' : '추천 후보';
+  return `<div class="shopping-b Bres">
+    <div class="pair-head">
+      ${btn('edit', glyph('back') + '조건 변경', 'text-btn')}
+      ${btn('tools', glyph('tool') + '도구 호출 보기', 'tool-link')}
     </div>
-    ${
-      result.items.length
-        ? `<table class="market-table">
-      <thead><tr><th>상품명</th><th class="money">${used ? '판매가' : '실구매가'}</th><th>${used ? '지역 · 상태' : '평점'}</th><th>검토 결과</th><th>근거</th></tr></thead>
-      <tbody>${result.items
-        .map(
-          (r) => `<tr ${r === best ? 'class="market-pick"' : ''}>
-        <td><span class="market-id">${esc(r.id)}</span><b>${esc(r.name)}</b></td>
-        <td class="money">${old(r) && old(r).total !== r.total ? `<div>이전 ${won(old(r).total)}</div>` : ''}<b>${won(r.total)}</b></td>
-        <td>${used ? esc(r.region + ' · ' + r.status) : '평점 ' + esc(r.rating)}</td>
-        <td class="${r.eligible ? 'good' : ''}">${esc(r.reason || (r === best ? '추천 후보' : '조건 충족'))}</td>
-        <td>${detailButton(r, n)}</td>
-      </tr>`,
-        )
-        .join('')}</tbody></table>`
-        : ''
-    }
-    ${used && best ? `<p class="gap-small"><b>${esc(best.id)} 확인 사항</b>　${esc(best.condition || '상세 상태 미조회')}${best.missing ? ' · ' + esc(best.missing) + ' 없음' : ''}</p>` : ''}
-    <div class="pair gap">${used && best ? btn('source', '문의 초안 확인', '', false, `data-id="${esc(best.id)}" data-index="${n}"`) : ''}
-      ${btn('compare', '후보 비교', 'primary end')}</div>`;
+    <h2 id="analysis" tabindex="-1">${esc(categories[input.category])} ${result.items.length}${used ? '건' : '개'}를 비교했어요</h2>
+    <p class="condition">${used ? '중고 매물' : '새 상품'} · ${won(input.budget)} 이하 · ${esc(description)}</p>
+    <div class="feature">
+      ${best ? productArt(best) : glyph('search', 48)}
+      <div><b>${best ? candidate : '추천 보류'}</b>
+        ${best ? `<div class="b-label">${esc(best.name)} <span>${won(best.total)}</span></div>` : ''}
+        <p>${esc(result.note)}</p>
+        ${used && best?.missing && !result.note.includes(best.missing) ? `<p>빠진 구성품　${esc(best.missing)}</p>` : ''}
+      </div>
+    </div>
+    <div class="line"><h3>${used ? '중고 매물' : '광고와 후기'}</h3>
+      ${used && best ? source(best, '문의 초안 확인', 'outline') : ''}
+    </div>
+    <div class="Blist">${list}</div>
+    <div class="sticky">${btn(used ? 'new' : 'used', used ? '새 상품' : '중고 매물', 'muted')}
+      ${btn('compare', '후보 비교' + glyph('arrow'), 'primary')}</div>
+  </div>`;
 }
+
 function evidence(record, r) {
   const { used, input } = record;
-  const body = used
-    ? `<div class="panel"><b>${esc(r.region)} · ${esc(r.status)} · ${won(r.price)}</b><p class="gap-small">${esc(r.ad)}</p></div>
-      <p class="gap"><b>상품 상태</b>　${esc(r.condition || '상세 정보 미조회')}</p>
-      <p class="gap-small"><b>빠진 구성품</b>　${esc(r.condition ? r.missing || '판매글에 누락 표시 없음' : '상세 정보 미조회')}</p>
-      ${
-        r.eligible && r.condition
-          ? `<div class="divide">${field('question', '판매자 문의 초안', draft(record, r), 3)}</div>`
-          : ''
-      }`
-    : `<div class="panel"><b>광고　${esc(r.ad)}</b><p class="gap-small">평점 ${esc(r.rating)} / 5 · ${r.discount ? '회원가 ' + won(r.price - r.discount) : '표시가 ' + won(r.price)}</p></div>
-      <h3 class="gap">${input.member ? '회원' : '비회원'} 실구매가</h3>
-      <p class="gap-small">${esc(price(r, input.member))}</p>
-      <h3 class="divide">구매 후기 원문</h3>
-      ${r.reviews.length ? r.reviews.map((v, i) => `<p class="gap-small"><strong class="market-id">${esc(r.id)}-${i + 1}</strong>${esc(v)}</p>`).join('') : '<p>후기 미조회</p>'}`;
-  modal(`${r.id} ${r.name} · ${used ? '중고 판매글' : '광고와 후기'}`, body, btn('close', '확인', 'primary'));
+  const facts = used
+    ? `<h3>${esc(r.region)} · ${esc(r.status)}</h3>
+    <p>${esc(r.condition || '상세 정보 미조회')}</p>
+    ${r.condition ? `<p>빠진 구성품　${esc(r.missing || '판매글에 누락 표시 없음')}</p>` : ''}
+    ${r.eligible && r.condition ? field('question', '판매자 문의 초안', draft(record, r), 4) : ''}`
+    : `<h3>${input.member ? '회원' : '비회원'} 실구매가</h3>
+     <p>${esc(price(r, input.member))}</p>
+     <h3>구매 후기 원문</h3>
+     ${r.reviews.length ? r.reviews.map((v, i) => `<div class="shop-quote"><b>${esc(r.id)}-${i + 1}</b>${esc(v)}</div>`).join('') : '<p>후기 미조회</p>'}`;
+  modal(
+    `${r.id} ${r.name} · ${used ? '중고 판매글' : '광고와 후기'}`,
+    `<div class="shop-detail"><div class="shop-item">${productArt(r)}
+      <div><h3>${esc(r.name)} · ${won(r.total)}</h3>
+      <p>${esc(r.ad)}</p>${used ? '' : `<p>평점 ${esc(r.rating)} / 5</p>`}</div>
+    </div>${facts}</div>`,
+    btn('close', '확인', 'primary'),
+  );
 }
+
 function showCalls(record) {
   const texts = (value) => esc(typeof value === 'string' ? value : JSON.stringify(value, null, 2));
   const calls = record.trace
@@ -185,66 +247,83 @@ export function create({ paint, path, run, control, get }) {
     member: !used && member,
     region: used ? region : '전체',
   });
-  const matching = () => history.filter((r) => r.used === used && r.input.category === category);
-  const current = () => inspecting || matching().at(-1);
-  const stale = (r) => r && JSON.stringify(r.input) !== JSON.stringify(input());
+
   function layout() {
-    const list = matching();
-    const previous = current();
+    if (inspecting) {
+      const i = history.indexOf(inspecting);
+      const previous = history
+        .slice(0, i)
+        .filter((r) => r.used === used && r.input.category === category)
+        .at(-1);
+      return ['', results(inspecting, i, previous)];
+    }
     const external =
       'https://web.joongna.com/search/' +
       encodeURIComponent(category === 'maker' ? '두유 제조기' : '무선 헤드폰');
-    const left = `${head('구매 조건', history.length ? btn('compare', `실행 내역 ${history.length}건`, 'link') : '')}
-      <div class="market-mode" role="group" aria-label="상품 구분">
-        ${btn('new', '새 상품', used ? '' : 'chosen', false, `aria-pressed="${!used}"`)}
-        ${btn('used', '중고 매물', used ? 'chosen' : '', false, `aria-pressed="${used}"`)}
+    const opts = Object.fromEntries(regions.map((v) => [v, v]));
+    const markup = `<div class="shopping-b Bform">
+      <h2>어떤 상품을 찾고 있나요?</h2>
+      <div id="setup">
+        <div class="segments" role="group" aria-label="상품 구분">
+          ${btn('new', '새 상품', used ? '' : 'on', false, `aria-pressed="${!used}"`)}
+          ${btn('used', '중고 매물', used ? 'on' : '', false, `aria-pressed="${used}"`)}
+        </div>
+        <div class="two">
+          <label for="category">품목<select id="category">${options(categories, category)}</select></label>
+          <label for="budget">예산 (원)<input id="budget" inputmode="numeric" maxlength="12" autocomplete="off" value="${esc(budgets[kind()])}"></label>
+        </div>
+        ${
+          used
+            ? `<label for="region">거래 지역<select id="region">${options(opts, region)}</select></label>`
+            : `<label class="member"><input type="checkbox" id="member" ${member ? 'checked' : ''}><span aria-hidden="true" class="tick"></span>회원 할인 적용</label>`
+        }
+        <div class="instructions">
+          <div class="line">
+            <label for="instruction">AI에게 요청할 내용</label>
+            ${btn('example', glyph('reset', 16) + '예시 복원', 'text-btn')}
+          </div>
+          <textarea rows="3" maxlength="600" id="instruction">${esc(request())}</textarea>
+        </div>
+        <div id="market-error" role="alert"></div>
+        <p class="alert" role="status" id="shop-quota" ${get().remaining?.[kind()] ? 'hidden' : ''}>실행 횟수를 모두 사용했습니다. ${history.length ? '실행 내역에서 이전 결과를 확인하세요.' : '강사에게 문의하세요.'}</p>
+        <div class="runzone">${control(kind(), (used ? '중고 매물 찾기' : '새 상품 분석') + glyph('arrow'), kind(), 'primary run')}</div>
       </div>
-      <div class="split gap">
-        <div><label class="caption" for="category">품목</label><select class="full" id="category">${options(categories, category)}</select></div>
-        <div><label class="caption" for="budget">예산 (원)</label><input id="budget" inputmode="numeric" maxlength="12" value="${esc(budgets[kind()])}"></div>
+      <div class="shop-extras">${btn('ads', used ? '중고 판매글 보기' : '상품 광고 보기', 'text-btn')}
+        ${history.length ? btn('compare', `실행 내역 ${history.length}건` + glyph('next', 17), 'text-btn') : ''}
+        ${used ? `<a href="${external}" target="_blank" rel="noopener noreferrer">중고나라에서 실제 매물 보기 ↗</a>` : ''}
       </div>
-      <div class="gap">${
-        used
-          ? `<div class="row"><label for="region" class="caption">거래 지역</label><select id="region">${options(Object.fromEntries(regions.map((v) => [v, v])), region)}</select></div>`
-          : `<label class="market-check"><input id="member" type="checkbox" ${member ? 'checked' : ''}>회원 할인 적용</label>`
-      }</div>
-      <div class="gap"><div class="pair"><label class="caption" for="instruction">AI에게 요청할 내용</label>${btn('example', '예시 복원', 'link small')}</div>
-        <textarea class="gap-small" id="instruction" rows="3" maxlength="600">${esc(request())}</textarea></div>
-      <div id="market-error" class="alert" role="alert"></div>
-      <div class="gap">${control(kind(), used ? '중고 매물 찾기' : '새 상품 분석', kind(), 'primary full')}</div>
-      <p class="gap-small alert" role="status" id="shop-quota" ${get().remaining?.[kind()] ? 'hidden' : ''}>실행 횟수 소진</p>
-      ${used ? `<p class="gap"><a href="${external}" target="_blank" rel="noopener noreferrer">중고나라에서 실제 매물 보기 ↗</a></p>` : ''}`;
-    return [
-      left,
-      previous
-        ? results(previous, history.indexOf(previous), list[list.indexOf(previous) - 1], stale(previous))
-        : advert(category, used),
-    ];
+    </div>`;
+    return [markup, ''];
   }
   function compare() {
     path(decision ? 5 : 4);
+    const rows = history
+      .map((r, i) => {
+        const item = pick(r);
+        return `<div class="shop-review">
+        <div><strong>${i + 1}차　${item ? esc(label(item)) : '추천 보류'}</strong>
+          <p>${esc(summary(r))}</p></div>
+        <div>${btn('revisit', '다시 보기', 'link', false, `data-index="${i}"`)}
+          ${item ? btn('star', glyph('heart', 17) + '찜', 'compact', false, `data-index="${i}" aria-label="${i + 1}차 후보 찜"`) : ''}
+        </div></div>`;
+      })
+      .join('');
     modal(
       '후보 비교',
-      `<div>${history
-         .map((r, i) => {
-           const item = pick(r);
-           return `<div class="pair shop-review">
-           <div><div>${i + 1}차　${esc(summary(r))}</div>
-             <strong>${item ? esc(label(item)) : '추천 보류'}</strong></div>
-           <div class="row">${btn('revisit', '다시 보기', 'link', false, `data-index="${i}"`)}
-             ${item ? btn('star', '찜', 'compact', false, `data-index="${i}" aria-label="${i + 1}차 후보 찜"`) : ''}</div></div>`;
-         })
-         .join('')}</div>
-       <div class="market-note" role="status" id="decision">${esc(decision || '선택 전')}</div>`,
-      btn('hold', '구매 보류') + btn('download', '비교 기록 저장', 'primary', !decision),
-      true,
+      `<div class="shop-detail">${rows}
+      <div class="market-note" role="status" id="decision">${esc(decision || '선택 전')}</div>
+    </div>`,
+      btn('hold', '구매 보류') +
+        btn('download', glyph('download', 18) + '비교 기록 저장', 'primary', !decision),
     );
   }
+
   function field(el, name) {
-    if (el.id === 'question') {
+    if (el.id === 'question' && editing) {
       editing.record.questions[editing.id] = el.value;
       return;
     }
+    if (!el.closest('#setup')) return;
     if (el.id === 'category' && name === 'change') {
       category = el.value;
       inspecting = null;
@@ -263,22 +342,30 @@ export function create({ paint, path, run, control, get }) {
         el.value = budgets[kind()] = number(input().budget);
     }
     by('market-error').textContent = '';
-    if (by('shop-pending')) by('shop-pending').hidden = !stale(current());
   }
   async function action(action, b) {
     const index = +b.dataset.index;
     const record = history[index];
     switch (action) {
+      case 'ads':
+        return ads(category, used);
+      case 'edit':
+        inspecting = null;
+        paint(used ? 3 : 1);
+        by('budget').focus({ preventScroll: true });
+        window.scrollTo(0, 0);
+        return;
       case 'used':
       case 'new':
         used = action === 'used';
         inspecting = null;
-        paint(used ? 3 : matching().length ? 2 : 1);
+        paint(used ? 3 : 1);
+        window.scrollTo(0, 0);
         return by('inputs').querySelector('[aria-pressed="true"]').focus();
       case 'example':
         delete prompts[key()];
         by('instruction').value = request();
-        if (by('shop-pending')) by('shop-pending').hidden = !stale(current());
+        by('market-error').textContent = '';
         return by('instruction').focus();
       case 'newGoods':
       case 'usedGoods': {
@@ -294,21 +381,16 @@ export function create({ paint, path, run, control, get }) {
         let calls = [];
         const result = await run(kind(), params, (trace) => (calls = trace));
         if (!result) return;
-        inspecting = null;
-        history.push({ used, input: params, result, trace: calls, questions: {} });
+        inspecting = { used, input: params, result, trace: calls, questions: {} };
+        history.push(inspecting);
         decision = '';
         paint(used ? 3 : 2);
-        const focus = by('analysis');
-        focus.focus({ preventScroll: true });
-        if (
-          focus.getBoundingClientRect().bottom > window.innerHeight ||
-          focus.getBoundingClientRect().top < 0
-        )
-          by('results').scrollIntoView({ block: 'start' });
+        window.scrollTo(0, 0);
+        by('analysis').focus({ preventScroll: true });
         return;
       }
       case 'tools':
-        return showCalls(current());
+        return showCalls(inspecting);
       case 'source': {
         const r = record.result.items.find((v) => v.id === b.dataset.id);
         editing = { record, id: r.id };
@@ -328,7 +410,8 @@ export function create({ paint, path, run, control, get }) {
         if (v.prompt === initial(category, used, region)) delete prompts[key()];
         else prompts[key()] = v.prompt;
         paint(used ? 3 : 2);
-        by('analysis').focus();
+        window.scrollTo(0, 0);
+        by('analysis').focus({ preventScroll: true });
         return;
       }
       case 'star':
@@ -340,7 +423,7 @@ export function create({ paint, path, run, control, get }) {
         return;
       case 'download':
         if (decision) {
-          save('AI쇼핑-비교기록.txt', report(history, decision));
+          save('AI쇼핑-비교기록.txt', '\ufeff' + report(history, decision));
           by('overlay').close();
         }
     }

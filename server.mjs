@@ -92,7 +92,8 @@ export function server(app, { port = 8765, origin = 'http://127.0.0.1:' + port }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const demo = process.argv.includes('--demo'),
     port = Number(process.env.PORT || 8765);
-  const app = classroom(process.env, { local: true, demo });
+  const env = demo && process.argv.includes('--practice') ? { ...process.env, STUDIO_PRACTICE_ENABLED: '1' } : process.env;
+  const app = classroom(env, { local: true, demo });
   server(app, { port }).listen(port, '127.0.0.1', () =>
     console.log((demo ? '모의 시험 · 외부 전송 없음' : '수업 서버') + '  http://127.0.0.1:' + port + base),
   );

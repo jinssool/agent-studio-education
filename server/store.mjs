@@ -1,3 +1,4 @@
+import { sharedStore } from './shared.mjs';
 import { createHash, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 export const token = () => randomBytes(24).toString('base64url');
 export const hash = (s) => createHash('sha256').update(String(s)).digest('hex');
@@ -44,6 +45,8 @@ function finish(room) {
   room.code = '';
   room.pending = [];
   room.seats = [];
+  delete room.notes;
+  delete room.nextLabel;
   room.epoch++;
   room.uncertain += room.held;
   room.held = 0;
@@ -72,7 +75,8 @@ export function createStore(env, { local = false, clock = Date.now } = {}) {
   let memory = blank();
   const url = env.STUDIO_REDIS_URL,
     key = env.STUDIO_REDIS_TOKEN;
-  const configured = local || Boolean(url?.startsWith('https://') && key);
+  const shared = !local && !url && sharedStore(env);
+  const configured = local || !!shared || Boolean(url?.startsWith('https://') && key);
   const prefix = 'agent-studio:v2:' + (env.VERCEL_ENV || 'class');
   // One short-lived Redis record. CAS covers admission, seat limits and class
   // budget together. Callbacks run synchronously and perform no external work.
@@ -94,7 +98,7 @@ export function createStore(env, { local = false, clock = Date.now } = {}) {
   async function transaction(fn) {
     check(configured, 503, '수업 서버가 준비되지 않았습니다.');
     for (let i = 0; i < 32; i++) {
-      const raw = local ? JSON.stringify(memory) : await redis('GET', prefix);
+      const {raw,rev} = shared ? await shared.read() : {raw:local ? JSON.stringify(memory) : await redis('GET', prefix)};
       const state = raw ? JSON.parse(raw) : blank(),
         now = clock();
       expire(state, now);
@@ -106,7 +110,7 @@ export function createStore(env, { local = false, clock = Date.now } = {}) {
       }
       if ((raw || JSON.stringify(blank())) === updated) return value;
       const ttl = state.room && state.room.status !== 'ended' ? Math.max(100, state.room.ends - now) : 7200000;
-      if (await redis('EVAL', script, 1, prefix, raw || '', updated, ttl)) return value;
+      if (shared ? await shared.save(rev, updated, ttl) : await redis('EVAL', script, 1, prefix, raw || '', updated, ttl)) return value;
       await new Promise((resolve) => setTimeout(resolve, 12 + randomInt(45)));
     }
     throw new Failure(503, '다른 요청을 처리하고 있습니다. 잠시 후 확인하세요.');

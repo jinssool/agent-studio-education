@@ -1,0 +1,23 @@
+#class-board{color:#191f28;width:min(610px,96vw);max-width:96vw;max-height:90dvh;margin:auto;padding:0;border:0;background:#fff;border-radius:22px;overflow:auto;overscroll-behavior:contain;text-align:left;box-shadow:0 10px 48px #12223526}
+#class-board::backdrop{background:rgba(20,30,42,.66);backdrop-filter:blur(3px)}
+#class-board .board-top,#class-board article>div,#class-board .board-send{display:flex;align-items:center;justify-content:space-between;gap:10px}
+#class-board .board-top{position:sticky;top:0;z-index:2;padding:16px 26px;background:#fff;border-bottom:1px solid #e5e8eb}
+#class-board h2{font-size:1.35rem;line-height:1.4;color:#191f28;margin:0}
+#class-board h3{font-size:1.2rem;color:#191f28;line-height:1.55;margin:0 0 8px;word-break:keep-all}
+#class-board .board-content{padding:21px 26px 24px}
+#class-board button{background:#fff;color:#4e5968;font-size:1rem;border:0;font-weight:600;padding:8px;border-radius:10px;min-height:38px;width:auto}
+#class-board button:hover{background:#f0f5fc}
+#class-board label{color:#4e5968;display:block;margin:0 0 15px;font-size:1rem}
+#class-board textarea{width:100%;display:block;line-height:1.55;padding:14px;border-radius:14px;border:1px solid #c5ccd6;resize:vertical;font:inherit;min-height:99px;background:white}
+#class-board .board-send{justify-content:flex-end;margin:12px 0}
+#class-board #review-post{color:white;background:#176bf1;border-radius:14px;padding:12px 18px;font-size:1rem;min-height:46px}
+#class-board #review-post:disabled{opacity:.55}
+#class-board #review-post:hover{background:#105ccb}
+#class-board article{padding:14px 21px 18px;border-radius:18px;background:#f0f6ff;margin:16px 0 0;break-inside:avoid}
+#class-board article b{color:#125cce;font-size:1rem}
+#class-board article button{padding:3px 8px;background:transparent;min-height:33px}
+#class-board p{color:#191f28;margin:8px 0 0;font-size:1rem;overflow-wrap:anywhere;word-break:normal;line-height:1.55}
+#class-board .board-empty{margin:24px 0 12px;color:#4e5968}
+#class-board #review-status:empty{display:none}
+#class-board #review-status{color:#154fa7}
+@media(max-width:550px){#class-board .board-content,#class-board .board-top{padding:16px}#class-board{max-height:92dvh;border-radius:18px}}

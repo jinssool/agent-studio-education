@@ -1,25 +1,33 @@
-# 운영 사이트 적용 내역
+# 실습실 운영 구성
 
-배포 기준은 운영 저장소의 커밋 6545e4e이다. [졸업프로젝트 전용 저장소](https://github.com/jinssool/agent-studio-education)에는 실습 프로그램과 검증 자료만 포함한다. 제출본은 운영 사이트 없이도 독립적으로 실행할 수 있다.
+## 실행
 
-| 제출본 | 운영 소스의 위치 및 차이 |
+독립 실습은 Node.js 24와 npm으로 실행한다. 이 저장소의 상위 README에 있는 로컬 수업은 메모리에서 동작한다. 브라우저를 두 개 열어 강사와 수강생 세션을 분리한다. 운영 환경에서 로컬 시험용 비밀번호는 사용할 수 없다.
+
+## 웹 배포
+
+| 경로 | 사용 위치 |
 |---|---|
-| public/ | public/agent-studio/에 같은 파일을 둔다. |
-| server/ | services/agent-studio/server/에서 공용 데이터 모듈을 운영 경로로 불러온다. 쇼핑 자료는 public/agent-studio/lib/market.mjs에서 읽는다. |
-| tests/ | services/agent-studio/tests/에서 같은 시험을 수행한다. |
-| deployment/route.ts | src/app/agent-studio/api/[...action]/route.ts에 배치한 운영 코드다. Next.js 16.3.5, Node.js 24, @vercel/functions 4.0.5, ws 8.23.4를 사용한다. |
-| server.mjs | 독립 실행과 모의 검증을 위한 로컬 HTTP·WebSocket 진입점이다. |
+| public/ | Next.js 프로젝트의 public/agent-studio/ |
+| server/ | services/agent-studio/server/ |
+| tests/ | services/agent-studio/tests/ |
+| deployment/route.ts | src/app/agent-studio/api/[...action]/route.ts |
 
-## 경로와 권한
+서버와 시험 코드의 상대 경로 `../public/lib`를 `../../../public/agent-studio/lib`로 맞춘다. 기존 배포는 Next.js 16.3.5, Node.js 24, @vercel/functions 4.0.5와 ws 8.23.4를 사용한다. /agent-studio, /agent-studio/teacher, /agent-studio/voice를 /agent-studio/index.html로 연결한다. 마이크는 /agent-studio/voice에서만 같은 출처에 허용한다. 별도 서비스 로그인과 캐시를 거치지 않도록 구성한다.
 
-수강생 주소 /agent-studio, 강사 주소 /agent-studio/teacher, 음성 주소 /agent-studio/voice를 같은 index.html에 연결한다. 브라우저는 원래 주소로 화면을 구분한다. 음성 경로에만 자기 출처의 마이크 권한을 허용하고 나머지 주소에서는 차단한다.
+## 수업용 응답
 
-수업 API는 /agent-studio/api 아래에만 둔다. 외부 모델 키는 서버 환경에만 주입한다. API 요청 자체에서 강사 또는 개인 좌석, 주차, 남은 이용량과 만료 시각을 확인한다. 서버는 수업용 쿠키만 참조한다. 다른 서비스의 로그인 갱신 경로를 거치지 않는다.
+STUDIO_PRACTICE_ENABLED=1로 수업 도구와 예시 응답을 사용한다. 외부 모델 요청과 실시간 음성 전송은 차단한다. 수업용 상품 조회, 가격 계산, 가상 식당의 조건별 빈방 조회, 웹앱 실행, 근거 비교와 파일 저장은 직접 실행한다. 음성 실습에서는 마이크 입력 크기를 확인하고, 문자로 받은 답변을 기기에 설치된 한국어 음성으로 듣는다. 한국어 음성이 없으면 화면에 표시된 대화 기록을 읽는다.
 
-## 운영 확인과 복구
+향후 외부 모델 연동은 별도 운영 설정과 시험이 필요하다. 수업을 종료한 상태에서만 설정을 변경한다. STUDIO_PRACTICE_ENABLED가 1이면 외부 호출 설정에 우선한다. 실제 키는 클라이언트나 저장소에 넣지 않는다.
 
-1. 사전 시험에서 개설 전 가입 거절, 승인과 좌석 회수, 수업 종료 시 호출 차단을 확인한다.
-2. 서버 전용 환경 변수와 저장소를 분리하고 모의 시험 모드를 운영 서버에서 허용하지 않는다.
-3. 공개 배포 후 수강생 주소에서 닫힘, 강사 미인증 401, 수업 실행 차단과 기존 서비스 응답을 확인한다.
-4. 실제 수업 개시 전 공급자별 가상 자료로 유료 기능을 소량 확인하고 통화 종료와 정산 기록을 대조한다.
-5. 장애가 발생하면 강사가 수업을 중지하고 종료한다. 외부 호출을 비활성화하고 필요하면 이전 정상 배포를 복원한다. 수업 자료와 접근 권한은 다시 발급한다.
+## 수업 저장소
+
+STUDIO_TEACHER_PASSWORD에는 16자 이상의 별도 임의 비밀번호를 설정한다. 서버는 승인한 좌석과 강사 세션을 구분한다. 수강생은 자기 실습만 볼 수 있고, 직접 올린 한 줄 후기만 같은 수업에 공유한다. 작성자와 강사는 해당 글을 삭제할 수 있다. 수업 종료 시 좌석과 후기를 비운다.
+
+운영 저장소는 다음 중 하나를 사용한다.
+
+1. Supabase에서는 classroom-store.sql을 적용한다. 별도 스키마의 테이블에는 행 수준 보안을 활성화하고 일반 역할의 직접 접근을 막는다. 프로젝트 URL과 발행용 키, 40자 이상의 무작위 STUDIO_STORE_SECRET을 설정한다. shared.mjs와 같은 HKDF-SHA256 매개변수로 생성한 RPC 토큰의 SHA-256 검증값만 session_state의 verifier 열에 초기 등록한다. 단일 세션 레코드는 서버에서 암호화하며 갱신 시 버전을 대조한다.
+2. Redis를 선택할 때는 STUDIO_REDIS_URL과 STUDIO_REDIS_TOKEN을 설정한다. 다른 서비스와 구분되는 전용 저장소를 사용한다.
+
+배포 후 미인증 상태, 강사 개설, 입장 요청, 승인, 직접 실행, 후기 자동 갱신과 수업 종료를 확인한다. 연습 수업의 외부 AI 사용 금액은 0원이어야 한다.

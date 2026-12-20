@@ -1,4 +1,16 @@
-import { by, esc, api, btn, titles, counts, allowances, toast, error, pad } from '/agent-studio/ui.mjs';
+import {
+  boardButton,
+  by,
+  esc,
+  api,
+  btn,
+  titles,
+  counts,
+  allowances,
+  toast,
+  error,
+  pad,
+} from '/agent-studio/ui.mjs';
 const steps = [
   [],
   ['구매 조건', '광고·후기', '중고 탐색', '후보 비교', '결과 저장'],
@@ -164,15 +176,30 @@ export function workshop({ main, get, seconds, refresh }) {
   }
   function update(s) {
     if (!by('desk')) {
-      main.innerHTML = `<div class="intro">
-        <div class="title"><span class="week">${week}주차</span><h1>${titles[week]}</h1></div>
-        <div class="counter"><span>좌석<b>${s.seat}번</b></span><span>남은 시간<b class="time" id="timer"></b></span><span>잔여<b id="quota"></b></span></div>
-        </div><ol class="path" id="steps" aria-label="현재 실습 단계"></ol>
+      main.innerHTML = `<div class="lesson-title">
+          <h1>${titles[week]}</h1>
+          <details class="counter">
+            <summary>남은 시간 <b class="time" id="timer"></b></summary>
+            <div class="allowance">
+              <strong>${week}주차 · 좌석 ${s.seat}번</strong>
+              <p>남은 횟수</p><b id="quota"></b>
+            </div>
+          </details>
+          ${boardButton(week)}
+        </div>
+        <ol class="path" id="steps" aria-label="현재 실습 단계"></ol>
         <div id="recovery"></div>
         <div class="busy" id="busy" role="status" hidden></div>
         <div class="desk lab${week}" id="desk"><p>실습 자료를 불러오고 있습니다.</p></div>
-        <section class="log"><div class="heading"><h2>도구 실행 기록　<span id="total" class="accent small">0건</span></h2></div>
-          <div id="trace"></div></section>`;
+        <details class="log"><summary>도구 실행 기록　<span id="total" class="accent small">0건</span></summary>
+          <div id="trace"></div></details>`;
+      const counter = main.querySelector('.counter');
+      counter.addEventListener('focusout', (e) => {
+        if (!counter.contains(e.relatedTarget)) counter.open = false;
+      });
+      counter.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') counter.open = false;
+      });
       path(1);
       import('/agent-studio/' + files[week] + '.mjs')
         .then((m) => {
